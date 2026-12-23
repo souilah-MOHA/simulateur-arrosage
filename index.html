@@ -4,15 +4,16 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulateur d'arrosage : capteur ou minuterie ?</title>
 <meta name="description" content="Compare un arrosage par capteur d'humidité et une minuterie, puis récupère le code Arduino.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
+<link rel="icon" href="/icone.svg">
 <style>
-:root{--fond:#f3f6f5;--carte:#fff;--encre:#12263a;--doux:#4d6072;--trait:#c3cfd3;--fort:#c2410c;--surfort:#fff;--bon:#17703f;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--fond:#0e1a26;--carte:#152535;--encre:#e8eef1;--doux:#a5b5c1;--trait:#31465a;--fort:#ff8a4c;--surfort:#14202c;--bon:#6fd39b;color-scheme:dark}}
+@font-face{font-family:Archivo;src:url(/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{--fond:#eef4f2;--carte:#fff;--encre:#0d3336;--doux:#46666a;--trait:#bfd0cd;--fort:#0b6b6b;--surfort:#fff;--bon:#17703f;--mal:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fond:#0a2a2d;--carte:#103a3e;--encre:#e9f3f1;--doux:#a9c3c1;--trait:#2f5c60;--fort:#ffcf33;--surfort:#0a2a2d;--bon:#7fdca6;--mal:#ffa79b;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--fond);color:var(--encre);font:1rem/1.55 Barlow,"Segoe UI",sans-serif}
+body{margin:0;background:var(--fond);color:var(--encre);font:1rem/1.55 Archivo,"Segoe UI",sans-serif}
 .cadre{max-width:72rem;margin:auto;padding:1.25rem}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,"Segoe UI",sans-serif;font-weight:600;line-height:1.12;margin:0;text-wrap:balance}
-h1{font-size:clamp(2rem,5vw,3rem)}h2{font-size:1.5rem;margin-bottom:.6rem}
+h1,h2,h3{font-stretch:112%;font-weight:700;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(1.8rem,4.4vw,2.7rem);letter-spacing:-.015em}h2{font-size:1.25rem;margin-bottom:.6rem}
 p{margin:.5rem 0;max-width:65ch}.doux{color:var(--doux)}
 a{color:inherit;text-decoration-color:var(--fort);text-underline-offset:.2em}
 .carte{background:var(--carte);border:1px solid var(--trait);padding:1.1rem;min-width:0}
@@ -23,9 +24,12 @@ input,select,textarea{font:inherit;color:var(--encre);background:var(--fond);bor
 input[type=range]{padding:0;accent-color:var(--fort);background:none;border:0}
 label{display:block;font-weight:500;margin:.6rem 0 .2rem}
 .rang{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.site{display:flex;flex-wrap:wrap;gap:.3rem 1.5rem;padding:.2rem 0 1.6rem;font-size:.95rem}.site a:first-child{margin-right:auto;font-weight:650;text-decoration:none}
+button,input,select,textarea,.carte{border-radius:4px}
+button:active{transform:translateY(1px)}
 [hidden]{display:none!important}
 .haut{display:grid;grid-template-columns:19rem minmax(0,1fr);gap:1.25rem;margin-top:1.25rem;align-items:start}
-svg{display:block;width:100%;height:auto}svg text{font:13px Barlow,"Segoe UI",sans-serif;fill:var(--doux)}
+svg{display:block;width:100%;height:auto}svg text{font:13px Archivo,"Segoe UI",sans-serif;fill:var(--doux)}
 .leg{display:flex;flex-wrap:wrap;gap:.3rem 1.5rem;margin:0 0 .6rem}.leg span::before{content:"";display:inline-block;width:1.5rem;border-top:3px solid var(--c);margin-right:.45rem;vertical-align:middle}
 .leg .p::before{border-top-style:dashed}
 table{border-collapse:collapse;width:100%;margin-top:1rem}th,td{text-align:left;padding:.5rem .6rem .5rem 0;border-top:1px solid var(--trait);font-variant-numeric:tabular-nums}
@@ -35,7 +39,8 @@ pre{overflow:auto;background:var(--fond);border:1px solid var(--trait);padding:1
 </head>
 <body>
 <div class="cadre">
-  <h1>Capteur ou minuterie ?</h1>
+  <nav class="site" aria-label="Portfolio"><a href="/">Mohammed Souilah</a><a href="/#applications">Autres applications</a><a href="https://github.com/souilah-MOHA/simulateur-arrosage">Code source</a></nav>
+    <h1>Capteur ou minuterie ?</h1>
   <p class="doux">Règle l'arrosage et compare l'eau utilisée sur 7 jours. La minuterie arrose chaque jour, même s'il a plu.</p>
   <div class="haut">
     <section class="carte">
