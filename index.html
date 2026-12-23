@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur d'arrosage : capteur ou minuterie ?</title>
+<meta name="description" content="Compare un arrosage par capteur d'humidité et une minuterie, puis récupère le code Arduino.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
+<style>
+:root{--fond:#f3f6f5;--carte:#fff;--encre:#12263a;--doux:#4d6072;--trait:#c3cfd3;--fort:#c2410c;--surfort:#fff;--bon:#17703f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fond:#0e1a26;--carte:#152535;--encre:#e8eef1;--doux:#a5b5c1;--trait:#31465a;--fort:#ff8a4c;--surfort:#14202c;--bon:#6fd39b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:1rem/1.55 Barlow,"Segoe UI",sans-serif}
+.cadre{max-width:72rem;margin:auto;padding:1.25rem}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,"Segoe UI",sans-serif;font-weight:600;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(2rem,5vw,3rem)}h2{font-size:1.5rem;margin-bottom:.6rem}
+p{margin:.5rem 0;max-width:65ch}.doux{color:var(--doux)}
+a{color:inherit;text-decoration-color:var(--fort);text-underline-offset:.2em}
+.carte{background:var(--carte);border:1px solid var(--trait);padding:1.1rem;min-width:0}
+button,.b{font:inherit;font-weight:500;color:var(--encre);background:var(--carte);border:1px solid var(--trait);padding:.5rem .85rem;cursor:pointer;min-height:2.6rem}
+button:hover{border-color:var(--fort)}button.fort{background:var(--fort);border-color:var(--fort);color:var(--surfort)}
+:focus-visible{outline:3px solid var(--fort);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--encre);background:var(--fond);border:1px solid var(--trait);padding:.5rem;width:100%;min-width:0}
+input[type=range]{padding:0;accent-color:var(--fort);background:none;border:0}
+label{display:block;font-weight:500;margin:.6rem 0 .2rem}
+.rang{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+[hidden]{display:none!important}
+.haut{display:grid;grid-template-columns:19rem minmax(0,1fr);gap:1.25rem;margin-top:1.25rem;align-items:start}
+svg{display:block;width:100%;height:auto}svg text{font:13px Barlow,"Segoe UI",sans-serif;fill:var(--doux)}
+.leg{display:flex;flex-wrap:wrap;gap:.3rem 1.5rem;margin:0 0 .6rem}.leg span::before{content:"";display:inline-block;width:1.5rem;border-top:3px solid var(--c);margin-right:.45rem;vertical-align:middle}
+.leg .p::before{border-top-style:dashed}
+table{border-collapse:collapse;width:100%;margin-top:1rem}th,td{text-align:left;padding:.5rem .6rem .5rem 0;border-top:1px solid var(--trait);font-variant-numeric:tabular-nums}
+pre{overflow:auto;background:var(--fond);border:1px solid var(--trait);padding:1rem;font-size:.9rem;line-height:1.45;max-height:24rem}
+@media(max-width:56rem){.haut{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="cadre">
+  <h1>Capteur ou minuterie ?</h1>
+  <p class="doux">Règle l'arrosage et compare l'eau utilisée sur 7 jours. La minuterie arrose chaque jour, même s'il a plu.</p>
+  <div class="haut">
+    <section class="carte">
+      <h2>Réglages</h2>
+      <label for="bas">Arroser sous <output id="o-bas"></output></label><input id="bas" type="range" min="10" max="70" value="35">
+      <label for="haut">Arrêter à <output id="o-haut"></output></label><input id="haut" type="range" min="20" max="90" value="60">
+      <label for="temp">Température : <output id="o-temp"></output></label><input id="temp" type="range" min="10" max="45" value="30">
+      <label for="min">Minuterie : <output id="o-min"></output></label><input id="min" type="range" min="1" max="30" value="12">
+      <label class="rang" style="margin-top:.9rem"><input id="pluie" type="checkbox" checked style="width:auto"> Pluie le 3e jour</label>
+    </section>
+    <section class="carte">
+      <p class="leg"><span style="--c:var(--fort)">Capteur</span><span class="p" style="--c:var(--doux)">Minuterie</span></p>
+      <svg id="g" viewBox="0 0 700 300" role="img" aria-label="Humidité du sol sur 7 jours avec les deux méthodes"></svg>
+      <table><thead><tr><th></th><th>Eau utilisée</th><th>Temps sous le seuil bas</th></tr></thead><tbody id="t"></tbody></table>
+      <p id="avis" aria-live="polite" style="font-weight:500"></p>
+    </section>
+  </div>
+  <section class="carte" style="margin-top:1.25rem">
+    <h2>Code Arduino avec tes réglages</h2>
+    <p class="doux">Capteur sur A0, relais de la pompe sur la broche 7. Mesure d'abord les deux valeurs de ton capteur, à sec et dans l'eau.</p>
+    <pre id="code" tabindex="0"></pre><button id="copier">Copier le code</button>
+  </section>
+  <p class="doux">Modèle simplifié pour comparer deux méthodes : 10 L de sol, pompe de 1 L/min, séchage qui dépend de la température et de l'heure. Les litres affichés ne sont pas des mesures.</p>
+</div>
+<script>
+'use strict';
+const $ = i => document.getElementById(i);
+const PAS = 1 / 60, HEURES = 168; // une minute, 7 jours
+const SOL = 10, DEBIT = 60, PLUIE = 0.35; // L de sol, L/h, L/h de pluie reçue
+const fr = (n, d = 1) => n.toFixed(d).replace('.', ',');
+
+/* mode : 'capteur' (hystérésis) ou 'minuterie' (chaque jour à 7 h) */
+function simuler(mode, r) {
+  let h = 50, eau = 0, pompe = false, sec = 0;
+  const courbe = [];
+  for (let i = 0; i < HEURES / PAS; i++) {
+    const t = i * PAS, heure = t % 24;
+    if (mode === 'capteur') { if (h < r.bas) pompe = true; else if (h >= r.haut) pompe = false; }
+    else pompe = i % 1440 >= 420 && i % 1440 < 420 + r.min / 6;
+    const soleil = Math.max(0, Math.sin((heure - 6) / 12 * Math.PI));
+    const seche = (0.15 + 1.5 * soleil) * r.temp / 30 * (h / 60); // % par heure, plus lent si le sol est sec
+    const pluie = r.pluie && t >= 60 && t < 70 ? PLUIE : 0;
+    h += (-seche + ((pompe ? DEBIT : 0) + pluie) / SOL * 100) * PAS;
+    if (pompe) eau += DEBIT * PAS;
+    h = Math.min(100, Math.max(0, h)); // au-delà de 100 %, l'eau s'écoule
+    if (h < r.bas) sec += PAS;
+    if (i % 10 === 0) courbe.push([t, h]);
+  }
+  return { courbe, eau, sec };
+}
+function code(r) {
+  return `// Arrosage automatique avec deux seuils (hystérésis)
+const int CAPTEUR = A0;
+const int POMPE = 7;
+const int SEC = 1023;     // valeur lue avec le capteur à sec : à mesurer
+const int MOUILLE = 300;  // valeur lue dans l'eau : à mesurer
+const int SEUIL_BAS = ${r.bas};
+const int SEUIL_HAUT = ${r.haut};
+const unsigned long DUREE_MAX = 60000;  // sécurité : 60 s de pompe au maximum
+
+bool pompe = false;
+bool erreur = false;
+unsigned long debut = 0;
+
+void setup() {
+  digitalWrite(POMPE, LOW);
+  pinMode(POMPE, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  int humidite = constrain(map(analogRead(CAPTEUR), SEC, MOUILLE, 0, 100), 0, 100);
+
+  if (!pompe && !erreur && humidite < SEUIL_BAS) {
+    pompe = true;
+    debut = millis();
+  }
+  if (pompe && humidite >= SEUIL_HAUT) pompe = false;
+  if (pompe && millis() - debut > DUREE_MAX) {
+    pompe = false;
+    erreur = true;  // capteur débranché ou réservoir vide : vérifier puis redémarrer
+  }
+
+  digitalWrite(POMPE, pompe ? HIGH : LOW);  // à inverser si ton relais est actif à LOW
+  Serial.print(humidite);
+  Serial.println(erreur ? " % ERREUR" : pompe ? " % pompe ON" : " % pompe OFF");
+  delay(500);
+}`;
+}
+function maj(ev) {
+  if (+$('haut').value < +$('bas').value + 5) { if (ev && ev.target.id === 'haut') $('bas').value = $('haut').value - 5; else $('haut').value = +$('bas').value + 5; }
+  const r = { bas: +$('bas').value, haut: +$('haut').value, temp: +$('temp').value, min: +$('min').value, pluie: $('pluie').checked };
+  $('o-bas').value = r.bas + ' %'; $('o-haut').value = r.haut + ' %'; $('o-temp').value = r.temp + ' °C'; $('o-min').value = r.min * 10 + ' s par jour';
+  const c = simuler('capteur', r), m = simuler('minuterie', r), x = t => 40 + t / HEURES * 650, y = h => 265 - h * 2.45;
+  const trace = s => 'M' + s.courbe.map(p => x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('L');
+  let s = '';
+  if (r.pluie) s += `<rect x="${x(60)}" y="${y(100)}" width="${x(70) - x(60)}" height="245" fill="#4a90c4" fill-opacity=".22"/><text x="${x(65)}" y="${y(0) - 6}" text-anchor="middle">pluie</text>`;
+  for (const v of [0, 50, 100]) s += `<line x1="40" x2="690" y1="${y(v)}" y2="${y(v)}" stroke="var(--trait)"/><text x="33" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (const v of [r.bas, r.haut]) s += `<line x1="40" x2="690" y1="${y(v)}" y2="${y(v)}" stroke="var(--fort)" stroke-opacity=".5" stroke-dasharray="2 5"/>`;
+  for (let d = 0; d < 7; d++) s += `<text x="${x(d * 24 + 12)}" y="288" text-anchor="middle">jour ${d + 1}</text>`;
+  s += `<path d="${trace(m)}" fill="none" stroke="var(--doux)" stroke-width="2" stroke-dasharray="7 4"/><path d="${trace(c)}" fill="none" stroke="var(--fort)" stroke-width="2.5"/>`;
+  $('g').innerHTML = s;
+  $('t').innerHTML = [['Capteur', c], ['Minuterie', m]].map(([n, v]) => `<tr><th>${n}</th><td>${fr(v.eau)} L</td><td>${fr(v.sec, 0)} h</td></tr>`).join('');
+  const e = m.eau - c.eau;
+  $('avis').textContent = m.sec > c.sec + 5 ? `La minuterie laisse le sol trop sec pendant ${fr(m.sec, 0)} h.` : e > 0.05 ? `Le capteur utilise ${fr(e)} L de moins et garde le sol assez humide.` : 'Ici, le capteur n’économise pas d’eau : la minuterie est déjà bien réglée.';
+  $('code').textContent = code(r);
+}
+for (const i of ['bas', 'haut', 'temp', 'min', 'pluie']) $(i).addEventListener('input', maj);
+$('copier').onclick = async () => { try { await navigator.clipboard.writeText($('code').textContent); $('copier').textContent = 'Code copié'; } catch (e) { $('copier').textContent = 'Sélectionne le code pour le copier'; } setTimeout(() => { $('copier').textContent = 'Copier le code'; }, 2500); };
+maj();
+</script>
+</body>
+</html>
