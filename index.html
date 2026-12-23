@@ -74,17 +74,17 @@ const fr = (n, d = 1) => n.toFixed(d).replace('.', ',');
 
 /* mode : 'capteur' (hystérésis) ou 'minuterie' (chaque jour à 7 h) */
 function simuler(mode, r) {
-  let h = 50, eau = 0, pompe = false, sec = 0;
+  let h = 50, eau = 0, pompe = 0, sec = 0; // pompe : part de la minute où elle tourne (0 à 1)
   const courbe = [];
   for (let i = 0; i < HEURES / PAS; i++) {
     const t = i * PAS, heure = t % 24;
-    if (mode === 'capteur') { if (h < r.bas) pompe = true; else if (h >= r.haut) pompe = false; }
-    else pompe = i % 1440 >= 420 && i % 1440 < 420 + r.min / 6;
+    if (mode === 'capteur') { if (h < r.bas) pompe = 1; else if (h >= r.haut) pompe = 0; }
+    else pompe = i % 1440 >= 420 ? Math.min(1, Math.max(0, r.min / 6 - (i % 1440 - 420))) : 0;
     const soleil = Math.max(0, Math.sin((heure - 6) / 12 * Math.PI));
     const seche = (0.15 + 1.5 * soleil) * r.temp / 30 * (h / 60); // % par heure, plus lent si le sol est sec
     const pluie = r.pluie && t >= 60 && t < 70 ? PLUIE : 0;
-    h += (-seche + ((pompe ? DEBIT : 0) + pluie) / SOL * 100) * PAS;
-    if (pompe) eau += DEBIT * PAS;
+    h += (-seche + (pompe * DEBIT + pluie) / SOL * 100) * PAS;
+    eau += pompe * DEBIT * PAS;
     h = Math.min(100, Math.max(0, h)); // au-delà de 100 %, l'eau s'écoule
     if (h < r.bas) sec += PAS;
     if (i % 10 === 0) courbe.push([t, h]);
